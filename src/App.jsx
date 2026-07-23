@@ -1,0 +1,162 @@
+import { useMemo, useState } from 'react'
+import { useAuth } from './context/AuthContext'
+import Login from './components/Login'
+import Navbar from './components/Navbar'
+import CalendarView from './components/CalendarView'
+import PaymentList from './components/PaymentList'
+import PaymentForm from './components/PaymentForm'
+import MonthLockPanel from './components/MonthLockPanel'
+import UsersTable from './components/UsersTable'
+import ChartsView from './components/ChartsView'
+import { useEmpresaPagos, crearPago, actualizarPago, eliminarPago } from './hooks/usePayments'
+import { useUsuariosEmpresa } from './hooks/useUsuarios'
+import { esPeriodoEditable, useMapaPeriodos } from './hooks/usePeriodos'
+import { todayStr } from './utils/dates'
+
+export default function App() {
+  const { usuario, esAdmin, cargandoSesion } = useAuth()
+  const [tab, setTab] = useState('calendario')
+
+  if (cargandoSesion) {
+    return <div className="login-wrap"><p style={{ color: 'var(--text-dim)' }}>Cargando...</p></div>
+  }
+
+  if (!usuario) {
+    return <Login />
+  }
+
+  return (
+    <div className="app-shell">
+      <Navbar tab={tab} setTab={setTab} />
+      <div className="main-content">
+        {tab === 'calendario' && <CalendarioTab usuario={usuario} esAdmin={esAdmin} />}
+        {tab === 'usuarios' && <UsuariosTab esAdmin={esAdmin} />}
+        {tab === 'graficos' && <GraficosTab usuario={usuario} esAdmin={esAdmin} />}
+      </div>
+    </div>
+  )
+}
+
+function CalendarioTab({ usuario, esAdmin }) {
+  const hoy = new Date()
+  const [anio, setAnio] = useState(hoy.getFullYear())
+  const [mesIndex0, setMesIndex0] = useState(hoy.getMonth())
+  const [fechaSeleccionada, setFechaSeleccionada] = useState(todayStr())
+  const [modalAbierto, setModalAbierto] = useState(false)
+  const [pagoEditando, setPagoEditando] = useState(null)
+
+  const { pagos, cargando } = useEmpresaPagos()
+  const mapaPeriodos = useMapaPeriodos()
+
+  const pagosUsuario = useMemo(
+    () => pagos.filter((p) => p.usuarioId === usuario.id),
+    [pagos, usuario.id]
+  )
+
+  const periodoActualVisto = `${anio}-${String(mesIndex0 + 1).padStart(2, '0')}`
+  const editablePeriodoActual = esPeriodoEditable(periodoActualVisto, mapaPeriodos)
+
+  const cambiarMes = (delta) => {
+    let m = mesIndex0 + delta
+    let a = anio
+    if (m < 0) { m = 11; a -= 1 }
+    if (m > 11) { m = 0; a += 1 }
+    setMesIndex0(m)
+    setAnio(a)
+  }
+
+  const abrirNuevo = () => {
+    setPagoEditando(null)
+    setModalAbierto(true)
+  }
+
+  const abrirEdicion = (pago) => {
+    setPagoEditando(pago)
+    setModalAbierto(true)
+  }
+
+  const guardarPago = async (datos) => {
+    if (pagoEditando) {
+      await actualizarPago(pagoEditando.id, datos)
+    } else {
+      await crearPago({ usuarioId: usuario.id, ...datos })
+    }
+    setModalAbierto(false)
+  }
+
+  const onEliminar = async (pago) => {
+    if (confirm('¿Seguro que quieres eliminar este pago? Esta acción no se puede deshacer.')) {
+      await eliminarPago(pago.id)
+    }
+  }
+
+  return (
+    <div>
+      <MonthLockPanel periodo={periodoActualVisto} esAdmin={esAdmin} />
+
+      <div className="grid-2">
+        <div className="panel" style={{ margin: 0 }}>
+          <CalendarView
+            pagos={pagosUsuario}
+            anio={anio}
+            mesIndex0={mesIndex0}
+            onCambiarMes={cambiarMes}
+            fechaSeleccionada={fechaSeleccionada}
+            onSeleccionarFecha={setFechaSeleccionada}
+          />
+        </div>
+        <div className="panel" style={{ margin: 0 }}>
+          {cargando ? (
+            <p style={{ color: 'var(--text-dim)' }}>Cargando pagos...</p>
+          ) : (
+            <PaymentList
+              pagos={pagosUsuario}
+              fechaSeleccionada={fechaSeleccionada}
+              anio={anio}
+              mesIndex0={mesIndex0}
+              mapaPeriodos={mapaPeriodos}
+              usuario={usuario}
+              onEditar={abrirEdicion}
+              onEliminar={onEliminar}
+            />
+          )}
+        </div>
+      </div>
+
+      <button
+        className="fab"
+        title={editablePeriodoActual ? 'Registrar nuevo pago' : 'Este mes está cerrado, no se pueden agregar pagos'}
+        onClick={abrirNuevo}
+        disabled={!editablePeriodoActual}
+      >
+        +
+      </button>
+
+      {modalAbierto && (
+        <PaymentForm
+          pagoInicial={pagoEditando}
+          fechaPorDefecto={fechaSeleccionada}
+          onGuardar={guardarPago}
+          onCerrar={() => setModalAbierto(false)}
+        />
+      )}
+    </div>
+  )
+}
+
+function UsuariosTab({ esAdmin }) {
+  const { usuarios, cargando } = useUsuariosEmpresa()
+  if (cargando) return <p style={{ color: 'var(--text-dim)' }}>Cargando usuarios...</p>
+  return <UsersTable usuarios={usuarios} esAdmin={esAdmin} />
+}
+
+function GraficosTab({ usuario, esAdmin }) {
+  const { pagos, cargando: cargandoPagos } = useEmpresaPagos()
+  const { usuarios, cargando: cargandoUsuarios } = useUsuariosEmpresa()
+  if (cargandoPagos || cargandoUsuarios) return <p style={{ color: 'var(--text-dim)' }}>Cargando...</p>
+  return (
+    <div className="panel">
+      <ChartsView pagos={pagos} usuarios={usuarios} usuario={usuario} esAdmin={esAdmin} />
+    </div>
+  )
+}

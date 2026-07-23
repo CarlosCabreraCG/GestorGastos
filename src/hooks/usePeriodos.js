@@ -1,0 +1,86 @@
+import { useEffect, useState } from 'react'
+import { collection, doc, onSnapshot, query, setDoc, where } from 'firebase/firestore'
+import { db, EMPRESA_ID } from '../firebase'
+import { periodoActual } from '../utils/dates'
+
+// Reglas de cierre de mes:
+// - Por defecto, solo el mes EN CURSO es editable; los meses anteriores se
+//   consideran cerrados automáticamente (nadie los puede editar).
+// - El admin puede forzar una excepción guardando un documento en la colección
+//   "periodos" (id: "<empresaId>_<YYYY-MM>") con { cerrado: true|false }.
+//   Esto le permite tanto reabrir un mes viejo para corregir algo, como
+//   cerrar anticipadamente el mes en curso ("Finalizar revisión de pagos").
+function docIdPeriodo(periodo) {
+  return `${EMPRESA_ID}_${periodo}`
+}
+
+export function useCierrePeriodo(periodo) {
+  const [override, setOverride] = useState(undefined) // undefined = cargando, null = sin override
+  const [cargando, setCargando] = useState(true)
+
+  useEffect(() => {
+    if (!periodo) return
+    setCargando(true)
+    const ref = doc(db, 'periodos', docIdPeriodo(periodo))
+    const unsub = onSnapshot(ref, (snap) => {
+      setOverride(snap.exists() ? snap.data() : null)
+      setCargando(false)
+    })
+    return unsub
+  }, [periodo])
+
+  const esMesActual = periodo === periodoActual()
+  let editable = esMesActual
+  if (override) {
+    editable = !override.cerrado
+  }
+
+  const cerrarPeriodo = async () => {
+    await setDoc(doc(db, 'periodos', docIdPeriodo(periodo)), {
+      empresaId: EMPRESA_ID,
+      periodo,
+      cerrado: true,
+      actualizadoEn: new Date().toISOString(),
+    })
+  }
+
+  const reabrirPeriodo = async () => {
+    await setDoc(doc(db, 'periodos', docIdPeriodo(periodo)), {
+      empresaId: EMPRESA_ID,
+      periodo,
+      cerrado: false,
+      actualizadoEn: new Date().toISOString(),
+    })
+  }
+
+  return { editable, cargando, cerrarPeriodo, reabrirPeriodo, esMesActual }
+}
+
+// Escucha TODOS los overrides de periodos de la empresa y arma un mapa
+// { "YYYY-MM": true|false } (true = cerrado). Útil para saber, en una lista
+// que mezcla pagos de varios meses, cuáles se pueden editar sin tener que
+// crear un hook por cada fila.
+export function useMapaPeriodos() {
+  const [mapa, setMapa] = useState({})
+
+  useEffect(() => {
+    const q = query(collection(db, 'periodos'), where('empresaId', '==', EMPRESA_ID))
+    const unsub = onSnapshot(q, (snap) => {
+      const m = {}
+      snap.docs.forEach((d) => {
+        const data = d.data()
+        m[data.periodo] = data.cerrado
+      })
+      setMapa(m)
+    })
+    return unsub
+  }, [])
+
+  return mapa
+}
+
+export function esPeriodoEditable(periodo, mapaOverrides) {
+  const override = mapaOverrides ? mapaOverrides[periodo] : undefined
+  if (override !== undefined) return !override
+  return periodo === periodoActual()
+}
