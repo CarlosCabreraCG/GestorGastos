@@ -5,7 +5,6 @@ import {
   deleteDoc,
   doc,
   onSnapshot,
-  orderBy,
   query,
   runTransaction,
   updateDoc,
@@ -25,13 +24,14 @@ export function useEmpresaPagos() {
   useEffect(() => {
     const q = query(
       collection(db, 'pagos'),
-      where('empresaId', '==', EMPRESA_ID),
-      orderBy('fecha', 'desc')
+      where('empresaId', '==', EMPRESA_ID)
     )
     const unsub = onSnapshot(
       q,
       (snap) => {
-        setPagos(snap.docs.map((d) => ({ id: d.id, ...d.data() })))
+        const lista = snap.docs.map((d) => ({ id: d.id, ...d.data() }))
+        lista.sort((a, b) => (a.fecha < b.fecha ? 1 : -1)) // más reciente primero
+        setPagos(lista)
         setCargando(false)
       },
       (err) => {

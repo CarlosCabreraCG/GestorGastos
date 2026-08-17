@@ -5,8 +5,7 @@ import { db, EMPRESA_ID } from '../firebase'
 // NOTA IMPORTANTE (MVP):
 // No se usa Firebase Authentication. Los "usuarios" son simplemente documentos
 // en la colección "usuarios" de Firestore, con campos email/password en texto
-// plano. Esto es intencional para un MVP muy básico: el propio dueño del
-// proyecto crea/edita/borra usuarios directamente desde la consola de Firebase.
+// plano. Cuando quieran, agrego el firebase auth o migro a otra DB/backend
 // NO usar este esquema en producción real sin agregar seguridad adecuada.
 
 const AuthContext = createContext(null)
