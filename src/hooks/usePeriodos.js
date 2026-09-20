@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { collection, doc, onSnapshot, query, setDoc, where } from 'firebase/firestore'
-import { db, EMPRESA_ID } from '../firebase'
+import { db } from '../firebase'
 import { periodoActual } from '../utils/dates'
-
+import { useAuth } from '../context/AuthContext'
 // Reglas de cierre de mes:
 // - Por defecto, solo el mes EN CURSO es editable; los meses anteriores se
 //   consideran cerrados automáticamente (nadie los puede editar).
@@ -10,18 +10,17 @@ import { periodoActual } from '../utils/dates'
 //   "periodos" (id: "<empresaId>_<YYYY-MM>") con { cerrado: true|false }.
 //   Esto le permite tanto reabrir un mes viejo para corregir algo, como
 //   cerrar anticipadamente el mes en curso ("Finalizar revisión de pagos").
-function docIdPeriodo(periodo) {
-  return `${EMPRESA_ID}_${periodo}`
-}
+
 
 export function useCierrePeriodo(periodo) {
   const [override, setOverride] = useState(undefined) // undefined = cargando, null = sin override
   const [cargando, setCargando] = useState(true)
+  const { empresaId } = useAuth()
 
   useEffect(() => {
     if (!periodo) return
     setCargando(true)
-    const ref = doc(db, 'periodos', docIdPeriodo(periodo))
+    const ref = doc(db, 'periodos', `${empresaId}_${periodo}`)
     const unsub = onSnapshot(ref, (snap) => {
       setOverride(snap.exists() ? snap.data() : null)
       setCargando(false)
@@ -36,8 +35,8 @@ export function useCierrePeriodo(periodo) {
   }
 
   const cerrarPeriodo = async () => {
-    await setDoc(doc(db, 'periodos', docIdPeriodo(periodo)), {
-      empresaId: EMPRESA_ID,
+    await setDoc(doc(db, 'periodos', `${empresaId}_${periodo}`), {
+      empresaId: empresaId,
       periodo,
       cerrado: true,
       actualizadoEn: new Date().toISOString(),
@@ -45,8 +44,8 @@ export function useCierrePeriodo(periodo) {
   }
 
   const reabrirPeriodo = async () => {
-    await setDoc(doc(db, 'periodos', docIdPeriodo(periodo)), {
-      empresaId: EMPRESA_ID,
+    await setDoc(doc(db, 'periodos', `${empresaId}_${periodo}`), {
+      empresaId: empresaId,
       periodo,
       cerrado: false,
       actualizadoEn: new Date().toISOString(),
@@ -61,10 +60,11 @@ export function useCierrePeriodo(periodo) {
 // que mezcla pagos de varios meses, cuáles se pueden editar sin tener que
 // crear un hook por cada fila.
 export function useMapaPeriodos() {
+  const { empresaId } = useAuth()
   const [mapa, setMapa] = useState({})
 
   useEffect(() => {
-    const q = query(collection(db, 'periodos'), where('empresaId', '==', EMPRESA_ID))
+    const q = query(collection(db, 'periodos'), where('empresaId', '==', empresaId))
     const unsub = onSnapshot(q, (snap) => {
       const m = {}
       snap.docs.forEach((d) => {

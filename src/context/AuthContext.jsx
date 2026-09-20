@@ -1,31 +1,29 @@
+// AuthContext.jsx
 import { createContext, useCallback, useContext, useEffect, useState } from 'react'
 import { collection, doc, getDoc, getDocs, query, where } from 'firebase/firestore'
-import { db, EMPRESA_ID } from '../firebase'
-
-// NOTA IMPORTANTE (MVP):
-// No se usa Firebase Authentication. Los "usuarios" son simplemente documentos
-// en la colección "usuarios" de Firestore, con campos email/password en texto
-// plano. Cuando quieran, agrego el firebase auth o migro a otra DB/backend
-// NO usar este esquema en producción real sin agregar seguridad adecuada.
+import { db } from '../firebase'
 
 const AuthContext = createContext(null)
 const STORAGE_KEY = 'gastos_app_sesion'
 
 export function AuthProvider({ children }) {
   const [usuario, setUsuario] = useState(null)
+  const [empresa, setEmpresa] = useState(null)
   const [cargandoSesion, setCargandoSesion] = useState(true)
 
-  // Al cargar la app, recupera la sesión guardada (si existe) y re-valida
-  // contra Firestore por si el usuario fue editado/eliminado.
   useEffect(() => {
     const restaurar = async () => {
       try {
         const guardado = localStorage.getItem(STORAGE_KEY)
         if (guardado) {
-          const { id } = JSON.parse(guardado)
-          const snap = await getDoc(doc(db, 'usuarios', id))
-          if (snap.exists()) {
-            setUsuario({ id: snap.id, ...snap.data() })
+          const { id, empresaId } = JSON.parse(guardado)
+          const [userSnap, empresaSnap] = await Promise.all([
+            getDoc(doc(db, 'usuarios', id)),
+            getDoc(doc(db, 'empresas', empresaId)),
+          ])
+          if (userSnap.exists() && empresaSnap.exists()) {
+            setUsuario({ id: userSnap.id, ...userSnap.data() })
+            setEmpresa({ id: empresaSnap.id, ...empresaSnap.data() })
           } else {
             localStorage.removeItem(STORAGE_KEY)
           }
@@ -43,31 +41,58 @@ export function AuthProvider({ children }) {
     const emailNormalizado = email.trim().toLowerCase()
     const q = query(
       collection(db, 'usuarios'),
-      where('email', '==', emailNormalizado),
-      where('empresaId', '==', EMPRESA_ID)
+      where('email', '==', emailNormalizado)
     )
     const snap = await getDocs(q)
     if (snap.empty) {
-      throw new Error('No existe un usuario con ese correo en esta empresa.')
+      throw new Error('No existe un usuario con ese correo.')
     }
-    const docSnap = snap.docs[0]
-    const data = docSnap.data()
-    if (data.password !== password) {
+
+    let docSnap = null
+    for (const d of snap.docs) {
+      if (d.data().password === password) {
+        docSnap = d
+        break
+      }
+    }
+
+    if (!docSnap) {
       throw new Error('Contraseña incorrecta.')
     }
+
+    const data = docSnap.data()
+    const empresaSnap = await getDoc(doc(db, 'empresas', data.empresaId))
+    if (!empresaSnap.exists()) {
+      throw new Error('La empresa asociada no existe.')
+    }
+
     const usuarioLogueado = { id: docSnap.id, ...data }
+    const empresaData = { id: empresaSnap.id, ...empresaSnap.data() }
+
     setUsuario(usuarioLogueado)
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ id: docSnap.id }))
+    setEmpresa(empresaData)
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ id: docSnap.id, empresaId: data.empresaId }))
     return usuarioLogueado
   }, [])
 
   const logout = useCallback(() => {
     setUsuario(null)
+    setEmpresa(null)
     localStorage.removeItem(STORAGE_KEY)
   }, [])
 
   return (
-    <AuthContext.Provider value={{ usuario, login, logout, cargandoSesion, esAdmin: usuario?.rol === 'admin' }}>
+    <AuthContext.Provider
+      value={{
+        usuario,
+        empresa,
+        empresaId: empresa?.id || null,
+        login,
+        logout,
+        cargandoSesion,
+        esAdmin: usuario?.rol === 'admin',
+      }}
+    >
       {children}
     </AuthContext.Provider>
   )

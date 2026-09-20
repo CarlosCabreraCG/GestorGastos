@@ -1,3 +1,4 @@
+// firebase.js
 import { initializeApp } from 'firebase/app'
 import { getFirestore } from 'firebase/firestore'
 
@@ -12,6 +13,3 @@ const firebaseConfig = {
 
 export const app = initializeApp(firebaseConfig)
 export const db = getFirestore(app)
-
-// ID de la empresa única para este MVP (todos los usuarios/pagos filtran por este valor)
-export const EMPRESA_ID = import.meta.env.VITE_EMPRESA_ID || 'empresa_demo'

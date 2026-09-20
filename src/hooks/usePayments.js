@@ -10,13 +10,14 @@ import {
   updateDoc,
   where,
 } from 'firebase/firestore'
-import { db, EMPRESA_ID } from '../firebase'
+import { db } from '../firebase'
 import { periodoDe } from '../utils/dates'
-
+import { useAuth } from '../context/AuthContext'
 // Escucha en tiempo real TODOS los pagos de la empresa. Como es un MVP para
 // una sola empresa con volumen chico, se filtra por usuario/fecha en el
 // cliente (más simple que armar índices compuestos en Firestore).
 export function useEmpresaPagos() {
+  const { empresaId } = useAuth()
   const [pagos, setPagos] = useState([])
   const [cargando, setCargando] = useState(true)
   const [error, setError] = useState(null)
@@ -24,7 +25,7 @@ export function useEmpresaPagos() {
   useEffect(() => {
     const q = query(
       collection(db, 'pagos'),
-      where('empresaId', '==', EMPRESA_ID)
+      where('empresaId', '==', empresaId)
     )
     const unsub = onSnapshot(
       q,
@@ -50,6 +51,7 @@ export function useEmpresaPagos() {
 // usuario si es que tenía. Lo que no cubre el capital pasa a "pendiente"
 // (monto que la empresa le debe devolver al usuario).
 export async function crearPago({ usuarioId, fecha, tipo, monto, factura, notas }) {
+  const { empresaId } = useAuth()
   const montoNum = Number(monto)
   const pagoRef = doc(collection(db, 'pagos'))
   const usuarioRef = doc(db, 'usuarios', usuarioId)
@@ -64,7 +66,7 @@ export async function crearPago({ usuarioId, fecha, tipo, monto, factura, notas 
     const resto = montoNum - usadoDeCapital
 
     tx.set(pagoRef, {
-      empresaId: EMPRESA_ID,
+      empresaId: empresaId,
       usuarioId,
       fecha,
       periodo: periodoDe(fecha),
