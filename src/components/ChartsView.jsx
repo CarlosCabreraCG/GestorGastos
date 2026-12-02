@@ -25,7 +25,10 @@ export default function ChartsView({ pagos, usuarios, usuario, esAdmin }) {
   const [periodo, setPeriodo] = useState(periodoActual())
 
   // Un usuario normal solo ve SUS gastos. El admin ve el consolidado de la empresa.
-  const pagosBase = esAdmin ? pagos : pagos.filter((p) => p.usuarioId === usuario.id)
+  // Los gastos rechazados no se consideran gasto real de la empresa.
+  const pagosBase = (esAdmin ? pagos : pagos.filter((p) => p.usuarioId === usuario.id)).filter(
+    (p) => p.estadoRevision !== 'rechazado'
+  )
   const pagosDelMes = pagosBase.filter((p) => p.periodo === periodo)
 
   const totalMes = pagosDelMes.reduce((acc, p) => acc + Number(p.monto || 0), 0)
