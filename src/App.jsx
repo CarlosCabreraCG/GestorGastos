@@ -8,6 +8,7 @@ import PaymentForm from './components/PaymentForm'
 import MonthLockPanel from './components/MonthLockPanel'
 import UsersTable from './components/UsersTable'
 import ChartsView from './components/ChartsView'
+import ReviewView from './components/ReviewView'
 import { useEmpresaPagos, crearPago, actualizarPago, eliminarPago } from './hooks/usePayments'
 import { useUsuariosEmpresa } from './hooks/useUsuarios'
 import { esPeriodoEditable, useMapaPeriodos } from './hooks/usePeriodos'
@@ -16,6 +17,13 @@ import { todayStr } from './utils/dates'
 export default function App() {
   const { usuario, esAdmin, cargandoSesion } = useAuth()
   const [tab, setTab] = useState('calendario')
+
+  const tabs = [
+    { id: 'calendario', label: 'Mis gastos' },
+    ...(esAdmin ? [{ id: 'revision', label: 'Revisión' }] : []),
+    { id: 'usuarios', label: 'Usuarios' },
+    { id: 'graficos', label: 'Gráficos' },
+  ]
 
   if (cargandoSesion) {
     return <div className="login-wrap"><p style={{ color: 'var(--text-dim)' }}>Cargando...</p></div>
@@ -27,9 +35,10 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <Navbar tab={tab} setTab={setTab} />
+      <Navbar tabs={tabs} tab={tab} setTab={setTab} />
       <div className="main-content">
         {tab === 'calendario' && <CalendarioTab usuario={usuario} esAdmin={esAdmin} />}
+        {tab === 'revision' && esAdmin && <RevisionTab />}
         {tab === 'usuarios' && <UsuariosTab esAdmin={esAdmin} />}
         {tab === 'graficos' && <GraficosTab usuario={usuario} esAdmin={esAdmin} />}
       </div>
@@ -149,6 +158,14 @@ function CalendarioTab({ usuario, esAdmin }) {
       )}
     </div>
   )
+}
+
+function RevisionTab() {
+  const { pagos, cargando: cargandoPagos } = useEmpresaPagos()
+  const { usuarios, cargando: cargandoUsuarios } = useUsuariosEmpresa()
+  const mapaPeriodos = useMapaPeriodos()
+  if (cargandoPagos || cargandoUsuarios) return <p style={{ color: 'var(--text-dim)' }}>Cargando...</p>
+  return <ReviewView pagos={pagos} usuarios={usuarios} mapaPeriodos={mapaPeriodos} />
 }
 
 function UsuariosTab({ esAdmin }) {

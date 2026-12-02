@@ -8,6 +8,7 @@ import {
   runTransaction,
   updateDoc,
   where,
+  writeBatch,
 } from 'firebase/firestore'
 import { db } from '../firebase'
 import { periodoDe } from '../utils/dates'
@@ -111,4 +112,32 @@ export async function actualizarPago(pagoId, datos) {
 
 export async function eliminarPago(pagoId) {
   await deleteDoc(doc(db, 'pagos', pagoId))
+}
+
+// Revisión de un gasto por un administrador.
+// estado: 'aprobado' | 'observado' | 'rechazado' | 'pendiente'
+export async function revisarPago(pagoId, { estado, comentario, adminId }) {
+  await updateDoc(doc(db, 'pagos', pagoId), {
+    estadoRevision: estado,
+    comentarioRevision: comentario || '',
+    revisadoPor: adminId,
+    revisadoEn: new Date().toISOString(),
+  })
+}
+
+// Aprueba varios gastos de una sola vez (máx. 500 por lote de Firestore).
+export async function aprobarVarios(pagoIds, adminId) {
+  const ahora = new Date().toISOString()
+  for (let i = 0; i < pagoIds.length; i += 450) {
+    const batch = writeBatch(db)
+    pagoIds.slice(i, i + 450).forEach((id) => {
+      batch.update(doc(db, 'pagos', id), {
+        estadoRevision: 'aprobado',
+        comentarioRevision: '',
+        revisadoPor: adminId,
+        revisadoEn: ahora,
+      })
+    })
+    await batch.commit()
+  }
 }
