@@ -18,7 +18,7 @@ export function useCierrePeriodo(periodo) {
   const { empresaId } = useAuth()
 
   useEffect(() => {
-    if (!periodo) return
+    if (!periodo || !empresaId) return
     setCargando(true)
     const ref = doc(db, 'periodos', `${empresaId}_${periodo}`)
     const unsub = onSnapshot(ref, (snap) => {
@@ -26,7 +26,7 @@ export function useCierrePeriodo(periodo) {
       setCargando(false)
     })
     return unsub
-  }, [periodo])
+  }, [periodo, empresaId])
 
   const esMesActual = periodo === periodoActual()
   let editable = esMesActual
@@ -64,6 +64,7 @@ export function useMapaPeriodos() {
   const [mapa, setMapa] = useState({})
 
   useEffect(() => {
+    if (!empresaId) return
     const q = query(collection(db, 'periodos'), where('empresaId', '==', empresaId))
     const unsub = onSnapshot(q, (snap) => {
       const m = {}
@@ -74,7 +75,7 @@ export function useMapaPeriodos() {
       setMapa(m)
     })
     return unsub
-  }, [])
+  }, [empresaId])
 
   return mapa
 }

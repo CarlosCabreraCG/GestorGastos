@@ -8,13 +8,14 @@ export function useUsuariosEmpresa() {
   const [cargando, setCargando] = useState(true)
   const { empresaId } = useAuth()
   useEffect(() => {
+    if (!empresaId) return
     const q = query(collection(db, 'usuarios'), where('empresaId', '==', empresaId))
     const unsub = onSnapshot(q, (snap) => {
       setUsuarios(snap.docs.map((d) => ({ id: d.id, ...d.data() })))
       setCargando(false)
     })
     return unsub
-  }, [])
+  }, [empresaId])
 
   return { usuarios, cargando }
 }
