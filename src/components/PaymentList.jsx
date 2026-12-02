@@ -50,7 +50,7 @@ export default function PaymentList({
         <div className="lista-pagos">
           {pagosFiltrados.map((p) => {
             const esDueño = p.usuarioId === usuario.id
-            const editablePeriodo = esPeriodoEditable(p.periodo, mapaPeriodos)
+            const editablePeriodo = esPeriodoEditable(p.periodo, mapaPeriodos, p.usuarioId)
             const puedeEditar = editablePeriodo && (esDueño || usuario.rol === 'admin')
             return (
               <PaymentItem

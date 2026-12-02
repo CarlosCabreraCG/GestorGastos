@@ -51,14 +51,14 @@ function CalendarioTab({ usuario, esAdmin }) {
 
   const validarFecha = (fecha) => {
     if (fecha > todayStr()) return 'No puedes registrar gastos con fecha futura.'
-    if (!esPeriodoEditable(fecha.slice(0, 7), mapaPeriodos)) {
+    if (!esPeriodoEditable(fecha.slice(0, 7), mapaPeriodos, usuario.id)) {
       return 'Ese mes está cerrado. Solo se pueden registrar gastos del mes actual (o de un mes que un administrador haya desbloqueado).'
     }
     return ''
   }
 
   const periodoActualVisto = `${anio}-${String(mesIndex0 + 1).padStart(2, '0')}`
-  const editablePeriodoActual = esPeriodoEditable(periodoActualVisto, mapaPeriodos)
+  const editablePeriodoActual = esPeriodoEditable(periodoActualVisto, mapaPeriodos, usuario.id)
 
   const cambiarMes = (delta) => {
     let m = mesIndex0 + delta
@@ -96,7 +96,7 @@ function CalendarioTab({ usuario, esAdmin }) {
 
   return (
     <div>
-      <MonthLockPanel periodo={periodoActualVisto} esAdmin={esAdmin} />
+      <MonthLockPanel periodo={periodoActualVisto} esAdmin={esAdmin} mapaPeriodos={mapaPeriodos} />
 
       <div className="grid-2">
         <div className="panel" style={{ margin: 0 }}>
