@@ -1,7 +1,7 @@
 // firebase.js
 import { initializeApp } from 'firebase/app'
-import { getFirestore } from 'firebase/firestore'
-import { getStorage } from 'firebase/storage'
+import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore'
+import { connectStorageEmulator, getStorage } from 'firebase/storage'
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -22,3 +22,11 @@ const subidaHabilitada =
   Boolean(firebaseConfig.storageBucket) && import.meta.env.VITE_SUBIDA_COMPROBANTES !== 'off'
 
 export const storage = subidaHabilitada ? getStorage(app) : null
+
+// Desarrollo local con Firebase Emulator Suite (ver README):
+// VITE_USAR_EMULADORES=true  =>  Firestore en localhost:8080 y Storage en localhost:9199
+if (import.meta.env.VITE_USAR_EMULADORES === 'true') {
+  connectFirestoreEmulator(db, '127.0.0.1', 8080)
+  if (storage) connectStorageEmulator(storage, '127.0.0.1', 9199)
+  console.info('[firebase] Usando emuladores locales')
+}

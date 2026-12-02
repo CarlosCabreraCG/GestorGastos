@@ -1,120 +1,170 @@
-# Control de Gastos — MVP (React + Firebase)
+# Control de Gastos por empresa (React + Firebase)
 
-App para que los trabajadores de una empresa registren sus pagos/gastos
-(taxi, encomiendas, alimentación, hospedaje, transporte interprovincial,
-gastos varios) y la empresa lleve control de cuánto les debe devolver.
+App para que los **administradores de una empresa** lleven el control de los
+gastos que hacen sus **trabajadores** por cuenta de la empresa: qué se gastó,
+con qué comprobante (factura con RUC, boleta, ticket, sin comprobante), la foto
+del comprobante, y cuánto dinero hay que reembolsarle o cuánto debe devolver
+cada trabajador.
 
-⚠️ **Este es un MVP muy básico, hecho a propósito sin seguridad real**:
-no usa Firebase Authentication, sino que los "usuarios" son documentos en
-Firestore con `email`/`password` en texto plano. Tú (el dueño del proyecto)
-creas/editas/borras usuarios directamente desde la consola de Firebase.
-No uses este esquema tal cual en un entorno con datos sensibles reales sin
-antes agregar autenticación y reglas de seguridad serias.
+> ⚠️ **Despliegue desactivado.** Los workflows de Firebase Hosting de
+> `.github/workflows/` ya no se ejecutan al hacer push a `master` ni en los PR:
+> solo se pueden lanzar a mano desde la pestaña *Actions* de GitHub. El único
+> workflow automático es `ci.yml`, que corre las pruebas y compila (no despliega).
 
-## 1. Crear el proyecto de Firebase
+## 1. Cómo funciona
 
-1. Ve a https://console.firebase.google.com/ y crea un proyecto nuevo.
-2. Dentro del proyecto, ve a **Build > Firestore Database** y créala
-   (modo "producción" está bien, las reglas se configuran abajo).
-3. Ve a **Configuración del proyecto > Tus apps** y crea una app **Web**.
-   Copia el objeto `firebaseConfig` que te da.
+### Empresas y roles
+- Cada **empresa** tiene uno o varios **administradores** y usuarios comunes
+  (**trabajadores**). Los datos de una empresa no se mezclan con los de otra.
+- Los administradores crean usuarios, les asignan rol, los desactivan, y
+  configuran los datos de la empresa (nombre, RUC, carpeta de comprobantes).
+  No se puede dejar a una empresa sin un administrador activo.
+- Un usuario desactivado ya no puede ingresar, pero su historial se conserva.
 
-## 2. Configurar el proyecto local
+### Registro mensual de gastos
+- Todos (trabajadores y admins) registran sus gastos del **mes en curso**.
+- Los meses pasados se **bloquean solos**. Un admin puede **desbloquear
+  temporalmente** un mes (para todos o solo para un trabajador) durante 2 horas
+  a 1 semana; al vencer el plazo se vuelve a bloquear sin hacer nada.
+- Un admin también puede cerrar el mes en curso antes de tiempo
+  ("Finalizar revisión") y volver a abrirlo.
 
-```bash
-npm install
-cp .env.example .env
+### Cada gasto registra
+| Dato | Detalle |
+|------|---------|
+| Fecha | No se aceptan fechas futuras ni de meses bloqueados |
+| Tipo de gasto | Transporte, combustible, alimentación, hospedaje, encomiendas, materiales, etc. |
+| Monto | En soles |
+| Comprobante | **Factura** (RUC obligatorio), **boleta**, **ticket**, **recibo por honorarios** o **sin comprobante** (motivo obligatorio) |
+| RUC del emisor | Se valida el dígito verificador de SUNAT |
+| Serie y número, razón social | Ej. `F001-000123` |
+| Foto / archivo | Se toma con la cámara del celular y se sube (ver §3), o se pega un enlace de Drive |
+| Notas | Obligatorias para "gastos varios" |
+
+### Revisión (admins)
+Cada gasto nace **por revisar**. En la pestaña **Revisión** el admin ve los
+gastos del mes de todos los trabajadores, con filtros, y puede:
+- **Aprobar** (individual o en bloque los que tienen comprobante).
+- **Observar** con un comentario ("la foto no se lee"): el trabajador lo ve y,
+  al corregir el gasto, vuelve a quedar por revisar. (Si el mes ya está
+  bloqueado, desbloquéalo para ese trabajador.)
+- **Rechazar** con motivo: no se reconoce ni se reembolsa.
+- **Exportar CSV para el contador** (abre directo en Excel en español) con
+  fecha, trabajador, tipo de comprobante, RUC, razón social, serie, monto,
+  estado y el **enlace a cada comprobante**.
+
+### Dinero entre empresa y trabajador (liquidaciones)
+Los admins registran en la pestaña **Personal** tres tipos de movimiento:
+
+| Movimiento | Cuándo |
+|------------|--------|
+| **Adelanto** | La empresa le da dinero antes de los gastos (fondo por rendir) |
+| **Reembolso** | La empresa le paga lo que el trabajador puso de su bolsillo (no alcanzó el adelanto, o no hubo adelanto pero sí acuerdo previo) |
+| **Devolución** | El trabajador devuelve lo que le sobró del adelanto |
+
+```
+saldo = adelantos + reembolsos − devoluciones − gastos aprobados
+saldo > 0  → el trabajador tiene dinero de la empresa: debe rendirlo o devolverlo
+saldo < 0  → la empresa debe reembolsarle
+saldo = 0  → al día
 ```
 
-Rellena `.env` con los valores de `firebaseConfig` y define un `VITE_EMPRESA_ID`
-(cualquier texto simple, ej. `empresa_demo`). Este valor debe coincidir con
-el campo `empresaId` que le pongas a cada usuario en Firestore.
+Solo cuentan los gastos **aprobados** (los que están por revisar se muestran
+aparte). Cada trabajador ve su estado de cuenta en **Mi saldo**; el admin ve el
+de todos, los totales por reembolsar/devolver, y al registrar un reembolso o
+devolución se le sugiere el monto exacto del saldo.
 
+## 2. Puesta en marcha
+
+### Crear el proyecto de Firebase
+1. En https://console.firebase.google.com/ crea un proyecto.
+2. **Build > Firestore Database**: créala.
+3. (Opcional, para subir fotos) **Build > Storage**: créalo. Ver §3.
+4. **Configuración del proyecto > Tus apps**: crea una app **Web** y copia `firebaseConfig`.
+
+### Configurar el proyecto local
 ```bash
+npm install
+cp .env.example .env     # y completa los valores de firebaseConfig
 npm run dev
 ```
 
-## 3. Estructura de datos en Firestore
+### Reglas de seguridad
+Publica `firestore.rules` y `storage.rules` (Firebase Console → Firestore/Storage
+→ Reglas, o con `firebase deploy --only firestore:rules,storage`). Lee la sección
+**Seguridad** más abajo.
 
-### Colección `usuarios`
-Un documento por trabajador (tú los creas manualmente desde la consola de
-Firebase, en Firestore Database > Iniciar colección "usuarios" > Agregar
-documento, ID automático):
-
-| Campo       | Tipo    | Ejemplo                          |
-|-------------|---------|-----------------------------------|
-| email       | string  | `nombreinexistente@gmail.com` (en minúsculas) |
-| password    | string  | `contraseñadenombreinexistente123` |
-| nombre      | string  | `Juan Pérez`                      |
-| rol         | string  | `admin` o `user`                  |
-| empresaId   | string  | `empresa_demo` (igual a tu `.env`)|
-| capital     | number  | `0` (adelanto que la empresa le dio) |
-| pendiente   | number  | `0` (lo que la empresa le debe)   |
-
-Crea al menos **un usuario con `rol: "admin"`** para poder ver los gráficos
-de la empresa completa, cerrar meses, editar capital, etc.
-
-### Colección `pagos`
-Se crea sola desde la app cuando un usuario registra un gasto. No necesitas
-crearla a mano. Campos: `empresaId`, `usuarioId`, `fecha` (`YYYY-MM-DD`),
-`periodo` (`YYYY-MM`), `tipo`, `monto`, `factura`, `notas`, `creadoEn`.
-
-### Colección `periodos`
-También se crea sola cuando el admin cierra/reabre un mes (botón
-"Finalizar revisión de pagos" / "Reabrir mes"). Id: `<empresaId>_<YYYY-MM>`.
-
-## 4. Reglas de Firestore sugeridas (MVP, sin Auth real)
-
-Como no se usa Firebase Authentication, las reglas no pueden validar
-"quién" hace la petición (eso requeriría Auth). Para un MVP interno esto
-es aceptable, pero ten en cuenta que **cualquiera con la URL del proyecto
-podría leer/escribir los datos si sabe la config**. Reglas mínimas de
-ejemplo (ajusta a tu criterio de riesgo):
-
-```
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    match /usuarios/{id} {
-      allow read: if true;
-      allow write: if false; // los usuarios solo se administran desde la consola de Firebase
-    }
-    match /pagos/{id} {
-      allow read, write: if true;
-    }
-    match /periodos/{id} {
-      allow read, write: if true;
-    }
-  }
-}
-```
-
-Cuando quieras subir esto a producción real, lo ideal es migrar a Firebase
-Authentication (con roles vía Custom Claims o un campo `rol` validado
-contra el usuario autenticado) y reglas que realmente restrinjan por
-`request.auth`.
-
-## 5. Funcionalidad incluida
-
-- **Login** simple por correo/contraseña contra la colección `usuarios`.
-- **Calendario** con intensidad de color según cuánto se gastó cada día.
-- **Lista de pagos** filtrable por día / mes / año.
-- **Registro de pagos**: fecha (default hoy), tipo, monto, factura
-  (opcional) y notas.
-- **Cierre automático de mes**: solo el mes en curso es editable; los
-  meses anteriores se bloquean solos. El admin puede reabrir un mes viejo
-  o cerrar anticipadamente el mes actual ("Finalizar revisión de pagos").
-- **Tabla de usuarios** con estado: Pagado / Por pagar (monto) / Con
-  capital (monto). Cada pago que un usuario registra descuenta primero de
-  su capital (adelanto); lo que sobra pasa a "pendiente" (lo que la
-  empresa le debe). Solo el admin edita el capital o marca como pagado.
-- **Gráficos**: cada usuario ve solo sus propios gastos (por tipo). Solo
-  el admin ve el consolidado de gasto de toda la empresa por mes, por
-  tipo y por usuario.
-
-## 6. Build de producción
-
+### Crear una empresa y su primer administrador
 ```bash
-npm run build
+npm run crear-empresa -- "Mi Empresa S.A.C." 20123456789 admin@miempresa.com "Nombre Admin" contraseña123
 ```
-Sube la carpeta `dist/` a Firebase Hosting, Vercel, Netlify, etc.
+(Usa `-` en lugar del RUC para omitirlo.) Desde ahí, el admin entra a la app y
+crea al resto de usuarios en la pestaña **Empresa**.
+
+## 3. Fotos de comprobantes: Storage o Drive
+
+Hay dos formas, y pueden convivir:
+
+1. **Subida directa a Firebase Storage (recomendado).** El trabajador toma la
+   foto desde el formulario; la app la comprime (~200–500 KB) y la guarda en
+   `comprobantes/<empresa>/<YYYY-MM>/<trabajador>/<fecha>_<tipo>_<ruc>_<serie>_<monto>.jpg`,
+   así el contador puede ubicar cualquier comprobante por mes y trabajador. La
+   app guarda el enlace en el gasto.
+   *Nota:* Firebase exige el plan **Blaze** (pago por uso, con capa gratuita de
+   almacenamiento) para usar Cloud Storage en proyectos nuevos.
+2. **Carpeta compartida (Google Drive, OneDrive…).** El admin pega la carpeta
+   en **Empresa → Carpeta compartida de comprobantes**; el trabajador sube ahí
+   la foto y pega el enlace en el gasto. Para usar solo esta opción pon
+   `VITE_SUBIDA_COMPROBANTES=off` en `.env`.
+
+## 4. Estructura de datos (Firestore)
+
+| Colección | Documento | Campos principales |
+|-----------|-----------|--------------------|
+| `empresas` | id automático | `nombre`, `ruc`, `driveUrl` |
+| `usuarios` | id automático | `empresaId`, `nombre`, `email`, `password`, `rol` (`admin`/`user`), `activo` |
+| `pagos` (gastos) | id automático | `empresaId`, `usuarioId`, `fecha`, `periodo`, `tipo`, `monto`, `notas`, `tipoComprobante`, `rucEmisor`, `razonSocialEmisor`, `serieNumero`, `comprobanteUrl`, `comprobantePath`, `motivoSinComprobante`, `estadoRevision`, `comentarioRevision`, `revisadoPor`, `revisadoEn` |
+| `movimientos` | id automático | `empresaId`, `usuarioId`, `tipo` (`adelanto`/`reembolso`/`devolucion`), `monto`, `fecha`, `periodo`, `nota`, `comprobanteUrl`, `registradoPor` |
+| `periodos` | `<empresaId>_<YYYY-MM>` | `cerrado`, `desbloqueoGeneral {hasta, por}`, `desbloqueosUsuario {<usuarioId>: {hasta, por}}` |
+
+### Datos de la versión anterior
+- Los gastos antiguos siguen apareciendo: se muestran como comprobante
+  "sin clasificar" y **por revisar** (el texto del campo `factura` se muestra
+  como serie/número). Apruébalos en Revisión para que cuenten en el saldo.
+- Los campos `capital` y `pendiente` de los usuarios **ya no se usan**: si un
+  trabajador tenía un adelanto vigente, regístralo como **Adelanto** en Personal.
+
+## 5. Desarrollo local con emuladores (sin tocar producción)
+
+Requiere Java 11+ (lo usa el emulador de Firestore).
+```bash
+npm run emuladores       # terminal 1: Firestore :8080 y Storage :9199 con las reglas del repo
+npm run seed:emulador    # terminal 2: datos de ejemplo (2 empresas, admins y trabajadores)
+npm run dev:emulador     # app usando .env.emulador
+```
+Usuarios de ejemplo: `admin@demo.com / admin123`, `luis@demo.com / luis123`,
+`maria@demo.com / maria123`, `admin@otra.com / otra123`.
+
+Pruebas unitarias (validación de RUC y cálculo de saldos): `npm test`.
+
+## 6. Seguridad (léelo antes de usar con datos reales)
+
+Este MVP **no usa Firebase Authentication**: el login compara correo y
+contraseña contra la colección `usuarios`, y las contraseñas se guardan **en
+texto plano**. Por eso las reglas no pueden saber quién hace cada petición: solo
+validan la forma de los datos (montos positivos, que un gasto no cambie de
+empresa ni de trabajador, que no se borren usuarios, tipos y tamaño de archivo
+permitidos, etc.). Cualquiera con la configuración web del proyecto (que es
+pública en el JavaScript del sitio) podría leer los datos de todas las empresas,
+incluidos los comprobantes.
+
+Siguiente paso recomendado: migrar a **Firebase Authentication** (correo y
+contraseña), guardar `empresaId` y `rol` en `usuarios/<uid>` y reescribir las
+reglas para exigir `request.auth` y que el usuario pertenezca a la empresa del
+documento (y que solo los admins revisen, desbloqueen meses y registren
+movimientos).
+
+## 7. Build
+```bash
+npm run build   # genera dist/
+```

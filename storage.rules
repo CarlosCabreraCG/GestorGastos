@@ -1,0 +1,16 @@
+rules_version = '2';
+
+// Fotos/PDF de comprobantes. Ruta: comprobantes/<empresa>/<YYYY-MM>/<usuario>/<archivo>
+// MVP sin Firebase Authentication: solo se limita tipo y tamaño de archivo,
+// no se permite listar carpetas, ni sobrescribir ni borrar comprobantes.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /comprobantes/{empresaId}/{periodo}/{usuarioId}/{archivo} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if request.resource.size < 10 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*') || request.resource.contentType == 'application/pdf');
+      allow update, delete: if false;
+    }
+  }
+}

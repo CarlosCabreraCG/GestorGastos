@@ -1,4 +1,4 @@
-import { estadoRevisionDe } from './constants'
+import { estadoRevisionDe } from './constants.js'
 
 // Movimientos de dinero entre la empresa y el trabajador (los registra un admin):
 // - adelanto:   la empresa le entrega dinero ANTES de los gastos (fondo por rendir).
@@ -43,7 +43,7 @@ export function calcularSaldo(gastos, movimientos) {
 }
 
 function redondear(n) {
-  return Math.round(n * 100) / 100
+  return Math.round(n * 100) / 100 || 0 // evita -0
 }
 
 export function estadoSaldo(saldo) {
