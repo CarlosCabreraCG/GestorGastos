@@ -7,7 +7,11 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "crear-empresa": "node scripts/crear-empresa.mjs"
+    "crear-empresa": "node scripts/crear-empresa.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "emuladores": "npx -y firebase-tools@13 --config firebase.emulador.json emulators:start --only firestore,storage --project demo-gastos",
+    "seed:emulador": "node scripts/seed-emulador.mjs",
+    "dev:emulador": "vite --mode emulador"
   },
   "dependencies": {
     "firebase": "^10.13.0",

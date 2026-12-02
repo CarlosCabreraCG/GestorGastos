@@ -1,0 +1,62 @@
+rules_version = '2';
+
+// Reglas para el MVP SIN Firebase Authentication.
+// Como la app no usa Auth, Firestore no puede saber QUIÉN hace cada petición:
+// estas reglas solo validan la forma de los datos e impiden cambiar un
+// documento de empresa. Cualquiera con la configuración web del proyecto podría
+// leer los datos. Ver README → "Seguridad" para el plan de migración a Auth.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function texto(v) {
+      return v is string && v.size() > 0;
+    }
+
+    function datos() {
+      return request.resource.data;
+    }
+
+    // En una edición no se puede mover un documento a otra empresa ni a otro usuario.
+    function mismaEmpresaYUsuario() {
+      return datos().empresaId == resource.data.empresaId
+        && datos().get('usuarioId', '') == resource.data.get('usuarioId', '');
+    }
+
+    match /empresas/{empresaId} {
+      allow read: if true;
+      allow create, update: if texto(datos().nombre);
+      allow delete: if false;
+    }
+
+    match /usuarios/{usuarioId} {
+      allow read: if true;
+      allow create: if texto(datos().empresaId) && texto(datos().email) && datos().rol in ['admin', 'user'];
+      allow update: if datos().empresaId == resource.data.empresaId && texto(datos().email) && datos().rol in ['admin', 'user'];
+      allow delete: if false; // se desactivan (activo: false), no se borran
+    }
+
+    match /pagos/{pagoId} {
+      allow read: if true;
+      allow create: if texto(datos().empresaId) && texto(datos().usuarioId)
+        && datos().monto is number && datos().monto > 0
+        && datos().fecha is string && datos().periodo == datos().fecha[0:7];
+      allow update: if mismaEmpresaYUsuario() && datos().monto is number && datos().monto > 0;
+      allow delete: if true;
+    }
+
+    match /movimientos/{movId} {
+      allow read: if true;
+      allow create: if texto(datos().empresaId) && texto(datos().usuarioId)
+        && datos().tipo in ['adelanto', 'reembolso', 'devolucion']
+        && datos().monto is number && datos().monto > 0;
+      allow update: if false;
+      allow delete: if true;
+    }
+
+    match /periodos/{periodoId} {
+      allow read: if true;
+      allow create, update: if periodoId == datos().empresaId + '_' + datos().periodo;
+      allow delete: if false;
+    }
+  }
+}
