@@ -913,3 +913,106 @@ table.tabla-usuarios td {
   gap: 10px;
   color: #4ade80;
 }
+
+/* ===== Revisión de gastos (admin) ===== */
+.header-acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.filtros-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.filtros-bar select,
+.filtros-bar input {
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 13px;
+}
+
+.resumen-comprobantes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.resumen-comprobantes .badge-comp {
+  font-size: 12px;
+  padding: 4px 10px;
+}
+
+.tabla-scroll {
+  overflow-x: auto;
+}
+
+table.tabla-revision td {
+  vertical-align: top;
+}
+
+table.tabla-revision a {
+  color: var(--primary);
+  font-size: 12px;
+}
+
+table.tabla-usuarios .num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sub-celda {
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-top: 3px;
+  max-width: 260px;
+}
+
+.acciones-tabla {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.btn-ok {
+  border-color: var(--success);
+  color: #4ade80;
+}
+
+.btn-ok:hover {
+  background: var(--success);
+  color: white;
+}
+
+.empresa-nombre {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-dim);
+  border-left: 1px solid var(--border);
+  padding-left: 8px;
+}
+
+@media (max-width: 800px) {
+  .navbar {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px;
+  }
+
+  .navbar-left {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .tabs {
+    flex-wrap: wrap;
+  }
+}
