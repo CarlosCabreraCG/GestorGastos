@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import {
+  addDoc,
   collection,
   deleteDoc,
   doc,
   onSnapshot,
   query,
-  runTransaction,
   updateDoc,
   where,
   writeBatch,
@@ -66,36 +66,16 @@ function camposGasto(datos) {
   }
 }
 
-// Crea un gasto (queda "por revisar") y descuenta automáticamente del
-// "capital" (adelanto) del usuario si es que tenía. Lo que no cubre el capital
-// pasa a "pendiente" (monto que la empresa le debe devolver al usuario).
+// Crea un gasto. Nace "por revisar"; solo cuenta para el saldo del trabajador
+// cuando un administrador lo aprueba.
 export async function crearPago({ empresaId, usuarioId, ...datos }) {
   if (!empresaId) throw new Error('Falta empresaId para registrar el pago.')
-  const campos = camposGasto(datos)
-  const pagoRef = doc(collection(db, 'pagos'))
-  const usuarioRef = doc(db, 'usuarios', usuarioId)
-
-  await runTransaction(db, async (tx) => {
-    const usuarioSnap = await tx.get(usuarioRef)
-    const usuarioData = usuarioSnap.data() || {}
-    const capitalActual = Number(usuarioData.capital || 0)
-    const pendienteActual = Number(usuarioData.pendiente || 0)
-
-    const usadoDeCapital = Math.min(capitalActual, campos.monto)
-    const resto = campos.monto - usadoDeCapital
-
-    tx.set(pagoRef, {
-      empresaId,
-      usuarioId,
-      ...campos,
-      estadoRevision: 'pendiente',
-      creadoEn: new Date().toISOString(),
-    })
-
-    tx.update(usuarioRef, {
-      capital: capitalActual - usadoDeCapital,
-      pendiente: pendienteActual + resto,
-    })
+  await addDoc(collection(db, 'pagos'), {
+    empresaId,
+    usuarioId,
+    ...camposGasto(datos),
+    estadoRevision: 'pendiente',
+    creadoEn: new Date().toISOString(),
   })
 }
 

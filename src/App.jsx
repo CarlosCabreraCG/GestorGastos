@@ -6,11 +6,13 @@ import CalendarView from './components/CalendarView'
 import PaymentList from './components/PaymentList'
 import PaymentForm from './components/PaymentForm'
 import MonthLockPanel from './components/MonthLockPanel'
-import UsersTable from './components/UsersTable'
+import EstadoCuenta from './components/EstadoCuenta'
+import PersonalView from './components/PersonalView'
 import ChartsView from './components/ChartsView'
 import ReviewView from './components/ReviewView'
 import { useEmpresaPagos, crearPago, actualizarPago, eliminarPago } from './hooks/usePayments'
 import { useUsuariosEmpresa } from './hooks/useUsuarios'
+import { useMovimientos } from './hooks/useMovimientos'
 import { esPeriodoEditable, useMapaPeriodos } from './hooks/usePeriodos'
 import { todayStr } from './utils/dates'
 
@@ -21,7 +23,8 @@ export default function App() {
   const tabs = [
     { id: 'calendario', label: 'Mis gastos' },
     ...(esAdmin ? [{ id: 'revision', label: 'Revisión' }] : []),
-    { id: 'usuarios', label: 'Usuarios' },
+    { id: 'saldo', label: 'Mi saldo' },
+    ...(esAdmin ? [{ id: 'personal', label: 'Personal' }] : []),
     { id: 'graficos', label: 'Gráficos' },
   ]
 
@@ -39,7 +42,8 @@ export default function App() {
       <div className="main-content">
         {tab === 'calendario' && <CalendarioTab usuario={usuario} esAdmin={esAdmin} />}
         {tab === 'revision' && esAdmin && <RevisionTab />}
-        {tab === 'usuarios' && <UsuariosTab esAdmin={esAdmin} />}
+        {tab === 'saldo' && <SaldoTab usuario={usuario} />}
+        {tab === 'personal' && esAdmin && <PersonalTab />}
         {tab === 'graficos' && <GraficosTab usuario={usuario} esAdmin={esAdmin} />}
       </div>
     </div>
@@ -168,14 +172,31 @@ function RevisionTab() {
   return <ReviewView pagos={pagos} usuarios={usuarios} mapaPeriodos={mapaPeriodos} />
 }
 
-function UsuariosTab({ esAdmin }) {
-  const { usuarios, cargando } = useUsuariosEmpresa()
-  if (cargando) return <p style={{ color: 'var(--text-dim)' }}>Cargando usuarios...</p>
-  return <UsersTable usuarios={usuarios} esAdmin={esAdmin} />
+function SaldoTab({ usuario }) {
+  const { pagos, cargando: cargandoPagos } = useEmpresaPagos(usuario.id)
+  const { movimientos, cargando: cargandoMovs } = useMovimientos(usuario.id)
+  if (cargandoPagos || cargandoMovs) return <p style={{ color: 'var(--text-dim)' }}>Cargando...</p>
+  return (
+    <div className="panel">
+      <EstadoCuenta gastos={pagos} movimientos={movimientos} />
+      <p className="hint" style={{ marginTop: 12 }}>
+        Tus gastos cuentan para el saldo cuando un administrador los aprueba. Los adelantos, reembolsos y devoluciones
+        los registra un administrador.
+      </p>
+    </div>
+  )
+}
+
+function PersonalTab() {
+  const { pagos, cargando: cargandoPagos } = useEmpresaPagos()
+  const { usuarios, cargando: cargandoUsuarios } = useUsuariosEmpresa()
+  const { movimientos, cargando: cargandoMovs } = useMovimientos()
+  if (cargandoPagos || cargandoUsuarios || cargandoMovs) return <p style={{ color: 'var(--text-dim)' }}>Cargando...</p>
+  return <PersonalView usuarios={usuarios} pagos={pagos} movimientos={movimientos} />
 }
 
 function GraficosTab({ usuario, esAdmin }) {
-  const { pagos, cargando: cargandoPagos } = useEmpresaPagos()
+  const { pagos, cargando: cargandoPagos } = useEmpresaPagos(esAdmin ? null : usuario.id)
   const { usuarios, cargando: cargandoUsuarios } = useUsuariosEmpresa()
   if (cargandoPagos || cargandoUsuarios) return <p style={{ color: 'var(--text-dim)' }}>Cargando...</p>
   return (
