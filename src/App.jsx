@@ -38,6 +38,7 @@ export default function App() {
 }
 
 function CalendarioTab({ usuario, esAdmin }) {
+  const { empresaId } = useAuth()
   const hoy = new Date()
   const [anio, setAnio] = useState(hoy.getFullYear())
   const [mesIndex0, setMesIndex0] = useState(hoy.getMonth())
@@ -79,7 +80,7 @@ function CalendarioTab({ usuario, esAdmin }) {
     if (pagoEditando) {
       await actualizarPago(pagoEditando.id, datos)
     } else {
-      await crearPago({ usuarioId: usuario.id, ...datos })
+      await crearPago({ empresaId, usuarioId: usuario.id, ...datos })
     }
     setModalAbierto(false)
   }

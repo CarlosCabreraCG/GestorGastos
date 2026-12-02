@@ -23,6 +23,7 @@ export function useEmpresaPagos() {
   const [error, setError] = useState(null)
 
   useEffect(() => {
+    if (!empresaId) return
     const q = query(
       collection(db, 'pagos'),
       where('empresaId', '==', empresaId)
@@ -42,7 +43,7 @@ export function useEmpresaPagos() {
       }
     )
     return unsub
-  }, [])
+  }, [empresaId])
 
   return { pagos, cargando, error }
 }
@@ -50,8 +51,10 @@ export function useEmpresaPagos() {
 // Crea un pago y descuenta automáticamente del "capital" (adelanto) del
 // usuario si es que tenía. Lo que no cubre el capital pasa a "pendiente"
 // (monto que la empresa le debe devolver al usuario).
-export async function crearPago({ usuarioId, fecha, tipo, monto, factura, notas }) {
-  const { empresaId } = useAuth()
+// OJO: no se puede llamar a useAuth() aquí (no es un componente/hook), por eso
+// el empresaId se recibe como parámetro.
+export async function crearPago({ empresaId, usuarioId, fecha, tipo, monto, factura, notas }) {
+  if (!empresaId) throw new Error('Falta empresaId para registrar el pago.')
   const montoNum = Number(monto)
   const pagoRef = doc(collection(db, 'pagos'))
   const usuarioRef = doc(db, 'usuarios', usuarioId)
