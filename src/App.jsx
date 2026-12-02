@@ -10,6 +10,7 @@ import EstadoCuenta from './components/EstadoCuenta'
 import PersonalView from './components/PersonalView'
 import ChartsView from './components/ChartsView'
 import ReviewView from './components/ReviewView'
+import EmpresaView from './components/EmpresaView'
 import { useEmpresaPagos, crearPago, actualizarPago, eliminarPago } from './hooks/usePayments'
 import { useUsuariosEmpresa } from './hooks/useUsuarios'
 import { useMovimientos } from './hooks/useMovimientos'
@@ -26,7 +27,10 @@ export default function App() {
     { id: 'saldo', label: 'Mi saldo' },
     ...(esAdmin ? [{ id: 'personal', label: 'Personal' }] : []),
     { id: 'graficos', label: 'Gráficos' },
+    ...(esAdmin ? [{ id: 'empresa', label: 'Empresa' }] : []),
   ]
+
+  const tabActiva = tabs.some((t) => t.id === tab) ? tab : 'calendario'
 
   if (cargandoSesion) {
     return <div className="login-wrap"><p style={{ color: 'var(--text-dim)' }}>Cargando...</p></div>
@@ -38,13 +42,14 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <Navbar tabs={tabs} tab={tab} setTab={setTab} />
+      <Navbar tabs={tabs} tab={tabActiva} setTab={setTab} />
       <div className="main-content">
-        {tab === 'calendario' && <CalendarioTab usuario={usuario} esAdmin={esAdmin} />}
-        {tab === 'revision' && esAdmin && <RevisionTab />}
-        {tab === 'saldo' && <SaldoTab usuario={usuario} />}
-        {tab === 'personal' && esAdmin && <PersonalTab />}
-        {tab === 'graficos' && <GraficosTab usuario={usuario} esAdmin={esAdmin} />}
+        {tabActiva === 'calendario' && <CalendarioTab usuario={usuario} esAdmin={esAdmin} />}
+        {tabActiva === 'revision' && esAdmin && <RevisionTab />}
+        {tabActiva === 'saldo' && <SaldoTab usuario={usuario} />}
+        {tabActiva === 'personal' && esAdmin && <PersonalTab />}
+        {tabActiva === 'empresa' && esAdmin && <EmpresaTab />}
+        {tabActiva === 'graficos' && <GraficosTab usuario={usuario} esAdmin={esAdmin} />}
       </div>
     </div>
   )
@@ -193,6 +198,12 @@ function PersonalTab() {
   const { movimientos, cargando: cargandoMovs } = useMovimientos()
   if (cargandoPagos || cargandoUsuarios || cargandoMovs) return <p style={{ color: 'var(--text-dim)' }}>Cargando...</p>
   return <PersonalView usuarios={usuarios} pagos={pagos} movimientos={movimientos} />
+}
+
+function EmpresaTab() {
+  const { usuarios, cargando } = useUsuariosEmpresa()
+  if (cargando) return <p style={{ color: 'var(--text-dim)' }}>Cargando...</p>
+  return <EmpresaView usuarios={usuarios} />
 }
 
 function GraficosTab({ usuario, esAdmin }) {

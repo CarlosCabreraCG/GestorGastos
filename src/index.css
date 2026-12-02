@@ -1074,3 +1074,7 @@ table.tabla-usuarios .num {
 table.tabla-usuarios a {
   color: var(--primary);
 }
+
+.fila-inactiva td {
+  opacity: 0.5;
+}
