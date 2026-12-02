@@ -732,3 +732,140 @@ table.tabla-usuarios td {
   border-radius: 8px;
   font-size: 13px;
 }
+
+/* ===== Gastos con comprobante ===== */
+.modal-card.modal-wide {
+  max-width: 600px;
+}
+
+.fieldset {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px 4px;
+  margin: 0 0 16px;
+}
+
+.fieldset legend {
+  font-size: 12px;
+  color: var(--text-dim);
+  padding: 0 6px;
+}
+
+.chip-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.chip {
+  background: var(--bg-panel-2);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.chip.active {
+  background: rgba(99, 102, 241, 0.18);
+  border-color: var(--primary);
+  color: var(--text);
+}
+
+.hint,
+.hint-ok,
+.hint-error {
+  display: block;
+  font-size: 11px;
+  margin-top: 4px;
+  color: var(--text-dim);
+}
+
+.hint a {
+  color: var(--primary);
+}
+
+.hint-ok {
+  color: #4ade80;
+}
+
+.hint-error {
+  color: #fca5a5;
+}
+
+.adjunto-actual {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.adjunto-actual a,
+.comprobante-linea a {
+  color: var(--primary);
+}
+
+.btn.btn-small {
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
+.comprobante-linea {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 11px;
+  color: var(--text-dim);
+  margin-top: 4px;
+}
+
+.badge-comp,
+.badge-rev {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+  background: rgba(100, 116, 139, 0.2);
+  color: #cbd5e1;
+}
+
+.badge-comp.factura { background: rgba(34, 197, 94, 0.15); color: #4ade80; }
+.badge-comp.boleta { background: rgba(59, 130, 246, 0.15); color: #93c5fd; }
+.badge-comp.ticket { background: rgba(6, 182, 212, 0.15); color: #67e8f9; }
+.badge-comp.recibo_honorarios { background: rgba(168, 85, 247, 0.15); color: #d8b4fe; }
+.badge-comp.sin_comprobante { background: rgba(245, 158, 11, 0.15); color: #fcd34d; }
+
+.badge-rev.pendiente { background: rgba(148, 163, 184, 0.15); color: #cbd5e1; }
+.badge-rev.aprobado { background: rgba(34, 197, 94, 0.15); color: #4ade80; }
+.badge-rev.observado { background: rgba(245, 158, 11, 0.15); color: #fcd34d; }
+.badge-rev.rechazado { background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
+
+.comentario-revision {
+  font-size: 12px;
+  margin-top: 4px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  background: rgba(245, 158, 11, 0.1);
+  color: #fcd34d;
+}
+
+.comentario-revision.rechazado {
+  background: rgba(239, 68, 68, 0.1);
+  color: #fca5a5;
+}
+
+.pago-item .acciones-botones {
+  display: flex;
+  gap: 4px;
+}
+
+@media (max-width: 600px) {
+  .form-row-2 {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}

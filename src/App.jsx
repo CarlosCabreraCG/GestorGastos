@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useAuth } from './context/AuthContext'
 import Login from './components/Login'
 import Navbar from './components/Navbar'
@@ -38,7 +38,7 @@ export default function App() {
 }
 
 function CalendarioTab({ usuario, esAdmin }) {
-  const { empresaId } = useAuth()
+  const { empresaId, empresa } = useAuth()
   const hoy = new Date()
   const [anio, setAnio] = useState(hoy.getFullYear())
   const [mesIndex0, setMesIndex0] = useState(hoy.getMonth())
@@ -46,13 +46,16 @@ function CalendarioTab({ usuario, esAdmin }) {
   const [modalAbierto, setModalAbierto] = useState(false)
   const [pagoEditando, setPagoEditando] = useState(null)
 
-  const { pagos, cargando } = useEmpresaPagos()
+  const { pagos: pagosUsuario, cargando } = useEmpresaPagos(usuario.id)
   const mapaPeriodos = useMapaPeriodos()
 
-  const pagosUsuario = useMemo(
-    () => pagos.filter((p) => p.usuarioId === usuario.id),
-    [pagos, usuario.id]
-  )
+  const validarFecha = (fecha) => {
+    if (fecha > todayStr()) return 'No puedes registrar gastos con fecha futura.'
+    if (!esPeriodoEditable(fecha.slice(0, 7), mapaPeriodos)) {
+      return 'Ese mes está cerrado. Solo se pueden registrar gastos del mes actual (o de un mes que un administrador haya desbloqueado).'
+    }
+    return ''
+  }
 
   const periodoActualVisto = `${anio}-${String(mesIndex0 + 1).padStart(2, '0')}`
   const editablePeriodoActual = esPeriodoEditable(periodoActualVisto, mapaPeriodos)
@@ -136,8 +139,11 @@ function CalendarioTab({ usuario, esAdmin }) {
       {modalAbierto && (
         <PaymentForm
           pagoInicial={pagoEditando}
-          fechaPorDefecto={fechaSeleccionada}
+          fechaPorDefecto={validarFecha(fechaSeleccionada) ? todayStr() : fechaSeleccionada}
           onGuardar={guardarPago}
+          validarFecha={validarFecha}
+          contextoSubida={{ empresaId, usuarioId: usuario.id }}
+          carpetaDriveUrl={empresa?.driveUrl}
           onCerrar={() => setModalAbierto(false)}
         />
       )}
