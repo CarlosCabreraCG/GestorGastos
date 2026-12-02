@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import {
-  addDoc,
   collection,
   deleteDoc,
   doc,
@@ -13,10 +12,11 @@ import {
 import { db } from '../firebase'
 import { periodoDe } from '../utils/dates'
 import { useAuth } from '../context/AuthContext'
-// Escucha en tiempo real TODOS los pagos de la empresa. Como es un MVP para
-// una sola empresa con volumen chico, se filtra por usuario/fecha en el
-// cliente (más simple que armar índices compuestos en Firestore).
-export function useEmpresaPagos() {
+
+// Escucha en tiempo real los pagos/gastos de la empresa. Si se pasa usuarioId,
+// solo los de ese trabajador (un usuario común no necesita descargar los de
+// todos). Ambos filtros son de igualdad, así que no requieren índice compuesto.
+export function useEmpresaPagos(usuarioId = null) {
   const { empresaId } = useAuth()
   const [pagos, setPagos] = useState([])
   const [cargando, setCargando] = useState(true)
@@ -24,10 +24,9 @@ export function useEmpresaPagos() {
 
   useEffect(() => {
     if (!empresaId) return
-    const q = query(
-      collection(db, 'pagos'),
-      where('empresaId', '==', empresaId)
-    )
+    const filtros = [where('empresaId', '==', empresaId)]
+    if (usuarioId) filtros.push(where('usuarioId', '==', usuarioId))
+    const q = query(collection(db, 'pagos'), ...filtros)
     const unsub = onSnapshot(
       q,
       (snap) => {
@@ -43,19 +42,35 @@ export function useEmpresaPagos() {
       }
     )
     return unsub
-  }, [empresaId])
+  }, [empresaId, usuarioId])
 
   return { pagos, cargando, error }
 }
 
-// Crea un pago y descuenta automáticamente del "capital" (adelanto) del
-// usuario si es que tenía. Lo que no cubre el capital pasa a "pendiente"
-// (monto que la empresa le debe devolver al usuario).
-// OJO: no se puede llamar a useAuth() aquí (no es un componente/hook), por eso
-// el empresaId se recibe como parámetro.
-export async function crearPago({ empresaId, usuarioId, fecha, tipo, monto, factura, notas }) {
+// Normaliza los campos que vienen del formulario de gasto.
+function camposGasto(datos) {
+  return {
+    fecha: datos.fecha,
+    periodo: periodoDe(datos.fecha),
+    tipo: datos.tipo,
+    monto: Number(datos.monto),
+    notas: datos.notas || '',
+    tipoComprobante: datos.tipoComprobante,
+    rucEmisor: datos.rucEmisor || '',
+    razonSocialEmisor: datos.razonSocialEmisor || '',
+    serieNumero: datos.serieNumero || '',
+    comprobanteUrl: datos.comprobanteUrl || '',
+    comprobantePath: datos.comprobantePath || '',
+    motivoSinComprobante: datos.motivoSinComprobante || '',
+  }
+}
+
+// Crea un gasto (queda "por revisar") y descuenta automáticamente del
+// "capital" (adelanto) del usuario si es que tenía. Lo que no cubre el capital
+// pasa a "pendiente" (monto que la empresa le debe devolver al usuario).
+export async function crearPago({ empresaId, usuarioId, ...datos }) {
   if (!empresaId) throw new Error('Falta empresaId para registrar el pago.')
-  const montoNum = Number(monto)
+  const campos = camposGasto(datos)
   const pagoRef = doc(collection(db, 'pagos'))
   const usuarioRef = doc(db, 'usuarios', usuarioId)
 
@@ -65,18 +80,14 @@ export async function crearPago({ empresaId, usuarioId, fecha, tipo, monto, fact
     const capitalActual = Number(usuarioData.capital || 0)
     const pendienteActual = Number(usuarioData.pendiente || 0)
 
-    const usadoDeCapital = Math.min(capitalActual, montoNum)
-    const resto = montoNum - usadoDeCapital
+    const usadoDeCapital = Math.min(capitalActual, campos.monto)
+    const resto = campos.monto - usadoDeCapital
 
     tx.set(pagoRef, {
-      empresaId: empresaId,
+      empresaId,
       usuarioId,
-      fecha,
-      periodo: periodoDe(fecha),
-      tipo,
-      monto: montoNum,
-      factura: factura || '',
-      notas: notas || '',
+      ...campos,
+      estadoRevision: 'pendiente',
       creadoEn: new Date().toISOString(),
     })
 
@@ -87,14 +98,15 @@ export async function crearPago({ empresaId, usuarioId, fecha, tipo, monto, fact
   })
 }
 
-// Edita un pago existente. OJO: para simplificar el MVP, editar un pago NO
-// vuelve a recalcular el capital/pendiente automáticamente (eso se ajusta
-// manualmente por el admin en la tabla de usuarios si hace falta).
-export async function actualizarPago(pagoId, cambios) {
-  const cambiosFinal = { ...cambios }
-  if (cambiosFinal.fecha) cambiosFinal.periodo = periodoDe(cambiosFinal.fecha)
-  if (cambiosFinal.monto != null) cambiosFinal.monto = Number(cambiosFinal.monto)
-  await updateDoc(doc(db, 'pagos', pagoId), cambiosFinal)
+// Edita un gasto existente. Si estaba observado/rechazado, vuelve a quedar
+// "por revisar" para que el administrador lo vea de nuevo.
+export async function actualizarPago(pagoId, datos) {
+  await updateDoc(doc(db, 'pagos', pagoId), {
+    ...camposGasto(datos),
+    factura: '', // campo antiguo, reemplazado por serieNumero
+    estadoRevision: 'pendiente',
+    actualizadoEn: new Date().toISOString(),
+  })
 }
 
 export async function eliminarPago(pagoId) {
